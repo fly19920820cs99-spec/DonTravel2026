@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>東京五日精華遊</title>
+  
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 引入 Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- 引入 FontAwesome 作為圖示替代方案 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    /* 自訂樣式，隱藏滾動條 */
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 地圖圖示自訂樣式 */
+    .custom-leaflet-icon {
+      background: transparent;
+      border: none;
+    }
+    /* 簡單的淡入動畫 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 font-sans overflow-hidden">
+  
+  <!-- React 應用的根節點 -->
+  <div id="root"></div>
+
+  <!-- 引入 React, ReactDOM, Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- 引入 Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- React 應用程式碼 (使用 text/babel 類型讓 Babel 編譯) -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- 行程資料規劃 ---
+    const itineraryData = [
+      {
+        day: 1,
+        title: "抵達與東京灣區初探",
+        date: "Day 1",
+        locations: [
+          { id: "1-1", time: "05:00", name: "東京羽田機場 (抵達)", lat: 35.5494, lng: 139.7798, type: "airport", desc: "抵達東京，辦理入境手續與領取行李。" },
+          { id: "1-2", time: "07:00", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "先至飯店寄放行李，準備開始第一天的行程。" },
+          { id: "1-3", time: "08:30", name: "豐洲市場", lat: 35.6440911, lng: 139.784281, type: "food", desc: "享用新鮮海鮮早餐，感受市場活力。" },
+          { id: "1-4", time: "11:30", name: "一比一獨角獸鋼彈立像", lat: 35.624451, lng: 139.7754917, type: "sight", desc: "台場地標，欣賞壯觀的鋼彈變身展演。" },
+          { id: "1-5", time: "15:00", name: "東京鐵塔", lat: 35.6585805, lng: 139.7454329, type: "sight", desc: "經典地標，可登塔俯瞰東京市區。" },
+          { id: "1-6", time: "17:30", name: "六本木新城展望台", lat: 35.6600712, lng: 139.7292907, type: "sight", desc: "黃昏時刻前往，欣賞東京鐵塔與城市夜景的絕佳視角。" },
+          { id: "1-7", time: "19:00", name: "Jojoen 敘敘苑燒肉", lat: 35.628534, lng: 139.736343, type: "food", desc: "品嚐頂級和牛燒肉晚餐。" },
+          { id: "1-8", time: "21:30", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "回到飯店休息，結束充實的第一天。" }
+        ]
+      },
+      {
+        day: 2,
+        title: "神奈川海線與古都巡禮",
+        date: "Day 2",
+        locations: [
+          { id: "2-1", time: "07:00", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "早起出發前往神奈川縣。" },
+          { id: "2-2", time: "08:30", name: "鶴岡八幡宮", lat: 35.3248574, lng: 139.55607, type: "sight", desc: "鎌倉的重要神宮，感受古都的莊嚴氛圍。" },
+          { id: "2-3", time: "11:00", name: "鎌倉大佛 & 長谷寺", lat: 35.3168449, lng: 139.5357351, type: "sight", desc: "參訪日本國寶級青銅大佛與花之寺院。" },
+          { id: "2-4", time: "13:30", name: "鐮倉高校前", lat: 35.3067242, lng: 139.5005569, type: "sight", desc: "灌籃高手經典平交道打卡，欣賞湘南海岸。" },
+          { id: "2-5", time: "15:00", name: "江之島", lat: 35.2990992, lng: 139.4809269, type: "sight", desc: "漫步江之島老街，品嚐吻仔魚丼與海鮮烤物。" },
+          { id: "2-6", time: "17:30", name: "寶可夢中心橫濱", lat: 35.4645717, lng: 139.6244898, type: "sight", desc: "返回橫濱市區，朝聖寶可夢迷的聖地。" },
+          { id: "2-7", time: "19:30", name: "Chukagai-Odori (橫濱中華街)", lat: 35.4433582, lng: 139.6455946, type: "food", desc: "在充滿異國風情的中華街享用特色晚餐。" },
+          { id: "2-8", time: "21:30", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "搭電車返回飯店休息。" }
+        ]
+      },
+      {
+        day: 3,
+        title: "東京東町下町文化與晴空塔",
+        date: "Day 3",
+        locations: [
+          { id: "3-1", time: "07:00", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "出發前往東京東側下町區。" },
+          { id: "3-2", time: "08:30", name: "皇居", lat: 35.685175, lng: 139.7527995, type: "sight", desc: "晨間漫步於皇居外苑，感受寧靜的皇家氛圍。" },
+          { id: "3-3", time: "10:00", name: "淺草寺 雷門", lat: 35.7111163, lng: 139.7963656, type: "sight", desc: "參拜歷史悠久的淺草寺，逛仲見世通商店街。" },
+          { id: "3-4", time: "12:30", name: "東京晴空塔 & 墨田水族館", lat: 35.7100627, lng: 139.8107004, type: "sight", desc: "登上日本最高塔，並參觀精緻的室內水族館。" },
+          { id: "3-5", time: "15:30", name: "兩國江戸NOREN", lat: 35.6961788, lng: 139.7927377, type: "food", desc: "體驗江戶時代風情的美食街與相撲文化。" },
+          { id: "3-6", time: "17:30", name: "上野恩賜公園 (Uenokoen)", lat: 35.7156148, lng: 139.7741538, type: "sight", desc: "傍晚於上野公園散步。" },
+          { id: "3-7", time: "18:30", name: "阿美橫丁", lat: 35.708978, lng: 139.7746726, type: "sight", desc: "熱鬧的平價商店街，購買藥妝與享用街頭小吃。" },
+          { id: "3-8", time: "21:30", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "返回飯店休息。" }
+        ]
+      },
+      {
+        day: 4,
+        title: "次文化、魔法與繁華街區",
+        date: "Day 4",
+        locations: [
+          { id: "4-1", time: "07:00", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "出發前往充滿次文化的西東京區域。" },
+          { id: "4-2", time: "09:00", name: "東京華納兄弟哈利波特影城", lat: 35.745183, lng: 139.6460909, type: "sight", desc: "沉浸在魔法世界中，建議預留半天時間參觀。" },
+          { id: "4-3", time: "14:00", name: "歌舞伎町", lat: 35.6960834, lng: 139.7026251, type: "sight", desc: "體驗新宿不夜城的繁華與標誌性街景。" },
+          { id: "4-4", time: "15:30", name: "明治神宮", lat: 35.6763976, lng: 139.6993259, type: "sight", desc: "在都市叢林中尋找一片寧靜的神聖森林。" },
+          { id: "4-5", time: "17:00", name: "Shimokitazawa (下北澤)", lat: 35.665786, lng: 139.6698627, type: "sight", desc: "文青與古著愛好者的天堂，巷弄間充滿驚喜。" },
+          { id: "4-6", time: "18:30", name: "Magic Spice", lat: 35.6622603, lng: 139.6706728, type: "food", desc: "在下北澤享用知名的湯咖哩晚餐。" },
+          { id: "4-7", time: "21:30", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "返回飯店整理行李，準備隔天回程。" }
+        ]
+      },
+      {
+        day: 5,
+        title: "最後採買與老街時光",
+        date: "Day 5",
+        locations: [
+          { id: "5-1", time: "07:00", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "辦理退房，將行李寄放於飯店或周邊車站置物櫃。" },
+          { id: "5-2", time: "08:30", name: "5-chōme-1-2 Tsukiji (築地場外市場)", lat: 35.6647144, lng: 139.7671648, type: "food", desc: "品嚐玉子燒與各式在地海鮮小吃。" },
+          { id: "5-3", time: "10:30", name: "東京站一番街", lat: 35.6822889, lng: 139.7684903, type: "sight", desc: "動漫角色街與拉麵街，購買特色伴手禮。" },
+          { id: "5-4", time: "14:00", name: "柴又 & 柴又帝釋天", lat: 35.7567078, lng: 139.875498, type: "sight", desc: "體驗充滿昭和風情的老街與百年寺院。" },
+          { id: "5-5", time: "18:00", name: "Costco Wholesale Kawasaki", lat: 35.5226605, lng: 139.7320805, type: "sight", desc: "靠近羽田機場的大型賣場，進行最後的大採購。" },
+          { id: "5-6", time: "20:30", name: "Quintessa Hotel Haneda", lat: 35.5572693, lng: 139.7252096, type: "hotel", desc: "領取行李，準備前往機場。" },
+          { id: "5-7", time: "22:00", name: "東京羽田機場 (回程)", lat: 35.5494, lng: 139.7798, type: "airport", desc: "抵達機場，準備搭機返家，結束完美的五天旅程。" }
+        ]
+      }
+    ];
+
+    function App() {
+      const [activeDay, setActiveDay] = useState(1);
+      const [activeLocationId, setActiveLocationId] = useState("1-1");
+      const [mapLoaded, setMapLoaded] = useState(false);
+      const mapRef = useRef(null);
+      const markersRef = useRef([]);
+      const polylineRef = useRef(null);
+
+      // 檢查 Leaflet 是否已載入 (透過 HTML 標籤引入，通常已存在)
+      useEffect(() => {
+        if (window.L) {
+          setMapLoaded(true);
+        } else {
+          // 若有延遲載入情況的處理
+          const checkInterval = setInterval(() => {
+            if (window.L) {
+              setMapLoaded(true);
+              clearInterval(checkInterval);
+            }
+          }, 100);
+          return () => clearInterval(checkInterval);
+        }
+      }, []);
+
+      // 初始化與更新地圖
+      useEffect(() => {
+        if (!mapLoaded || !window.L) return;
+
+        // 初始化地圖容器
+        if (!mapRef.current) {
+          mapRef.current = window.L.map('interactive-map', {
+            zoomControl: false,
+            attributionControl: false,
+          }).setView([35.6812, 139.7671], 11);
+
+          // 使用高質感的現代風格圖磚 (CartoDB Positron)
+          window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19,
+          }).addTo(mapRef.current);
+        }
+
+        const map = mapRef.current;
+        const currentItinerary = itineraryData.find(d => d.day === activeDay).locations;
+
+        // 清除舊的標記與路線
+        markersRef.current.forEach(marker => map.removeLayer(marker));
+        markersRef.current = [];
+        if (polylineRef.current) map.removeLayer(polylineRef.current);
+
+        const latlngs = [];
+
+        // 建立新標記
+        currentItinerary.forEach((loc, index) => {
+          const isSelected = loc.id === activeLocationId;
+          latlngs.push([loc.lat, loc.lng]);
+
+          // 決定圖示樣式與顏色
+          let bgColor = 'bg-gray-800';
+          if (loc.type === 'hotel') bgColor = 'bg-indigo-600';
+          if (loc.type === 'food') bgColor = 'bg-orange-500';
+          if (loc.type === 'airport') bgColor = 'bg-sky-500';
+          if (loc.type === 'sight') bgColor = 'bg-teal-500';
+
+          const iconHtml = `
+            <div class="relative flex items-center justify-center transition-all duration-300 ${isSelected ? 'scale-125 z-50' : 'scale-100 z-10'}" style="transform: scale(${isSelected ? 1.25 : 1}); z-index: ${isSelected ? 50 : 10}; transition: all 0.3s;">
+              <div class="w-10 h-10 ${bgColor} rounded-full flex items-center justify-center text-white border-2 border-white shadow-lg">
+                <span class="font-bold text-sm">${index + 1}</span>
+              </div>
+              ${isSelected ? `<div class="absolute -bottom-1.5 w-3 h-3 ${bgColor} rotate-45 border-r-2 border-b-2 border-white" style="transform: rotate(45deg); border-right-width: 2px; border-bottom-width: 2px; border-color: white;"></div>` : ''}
+              ${isSelected ? `<div class="absolute inset-0 rounded-full opacity-30 ${bgColor}" style="animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>` : ''}
+            </div>
+          `;
+
+          const customIcon = window.L.divIcon({
+            className: 'custom-leaflet-icon bg-transparent',
+            html: iconHtml,
+            iconSize: [40, 40],
+            iconAnchor: [20, 20],
+          });
+
+          const marker = window.L.marker([loc.lat, loc.lng], { icon: customIcon })
+            .addTo(map)
+            .on('click', () => {
+              setActiveLocationId(loc.id);
+              const el = document.getElementById(`loc-${loc.id}`);
+              if(el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+
+          markersRef.current.push(marker);
+
+          // 如果是選中狀態，將地圖平移過去
+          if (isSelected) {
+            map.flyTo([loc.lat, loc.lng], 14, { duration: 1.5 });
+          }
+        });
+
+        // 繪製連接路線
+        polylineRef.current = window.L.polyline(latlngs, {
+          color: '#6366f1', // indigo-500
+          weight: 4,
+          opacity: 0.6,
+          dashArray: '8, 8',
+          lineJoin: 'round'
+        }).addTo(map);
+
+        // 如果沒有特定選中的點，縮放以顯示全天路線
+        if (!currentItinerary.find(l => l.id === activeLocationId)) {
+          map.fitBounds(polylineRef.current.getBounds(), { padding: [50, 50] });
+        }
+
+      }, [mapLoaded, activeDay, activeLocationId]);
+
+      // 切換天數時，預設選中該天的第一個景點
+      const handleDayChange = (day) => {
+        setActiveDay(day);
+        const firstLoc = itineraryData.find(d => d.day === day).locations[0];
+        setActiveLocationId(firstLoc.id);
+      };
+
+      // 使用 FontAwesome 替代 Lucide Icons
+      const getIcon = (type) => {
+        switch(type) {
+          case 'airport': return <i className="fa-solid fa-plane text-sm"></i>;
+          case 'hotel': return <i className="fa-solid fa-bed text-sm"></i>;
+          case 'food': return <i className="fa-solid fa-utensils text-sm"></i>;
+          default: return <i className="fa-solid fa-camera text-sm"></i>;
+        }
+      };
+
+      const currentLocations = itineraryData.find(d => d.day === activeDay).locations;
+
+      return (
+        <div className="flex flex-col md:flex-row h-screen w-full bg-slate-50 font-sans overflow-hidden">
+          
+          {/* ===== 上半部/右側：互動式地圖 ===== */}
+          <div className="h-[40vh] md:h-screen w-full md:flex-1 relative order-1 md:order-2 bg-slate-200">
+            <div id="interactive-map" className="w-full h-full z-0"></div>
+            
+            {/* 頂部質感標題疊層 */}
+            <div className="absolute top-0 left-0 w-full bg-gradient-to-b from-black/60 to-transparent p-4 z-10 text-white pointer-events-none">
+              <h1 className="text-xl md:text-3xl font-bold drop-shadow-md">東京五日精華遊</h1>
+              <p className="text-sm md:text-base opacity-90 drop-shadow-md flex items-center mt-1">
+                <i className="fa-solid fa-location-dot mr-2"></i>
+                包含神奈川、晴空塔、哈利波特影城與下町時光
+              </p>
+            </div>
+          </div>
+
+          {/* ===== 下半部/左側：動態行程時間軸 ===== */}
+          <div className="h-[60vh] md:h-screen w-full md:w-[450px] lg:w-[480px] bg-white flex flex-col order-2 md:order-1 shadow-[0_0_20px_rgba(0,0,0,0.1)] z-10">
+            
+            {/* 天數切換導覽列 */}
+            <div className="flex bg-slate-100 p-2 overflow-x-auto hide-scrollbar border-b border-slate-200 shrink-0">
+              {itineraryData.map((data) => (
+                <button
+                  key={data.day}
+                  onClick={() => handleDayChange(data.day)}
+                  className={`flex-1 min-w-[80px] py-2 px-3 mx-1 rounded-xl text-sm font-medium transition-all duration-200 ${
+                    activeDay === data.day 
+                      ? 'bg-indigo-600 text-white shadow-md' 
+                      : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                  }`}
+                >
+                  Day {data.day}
+                </button>
+              ))}
+            </div>
+
+            {/* 每日標題 */}
+            <div className="p-5 border-b border-slate-100 shrink-0 bg-white">
+              <h2 className="text-xl font-bold text-slate-800">{itineraryData.find(d => d.day === activeDay).title}</h2>
+              <p className="text-sm text-slate-500 mt-1 flex items-center">
+                <i className="fa-regular fa-clock mr-2"></i> 07:00 - 22:00
+              </p>
+            </div>
+
+            {/* 時間軸列表 */}
+            <div className="flex-1 overflow-y-auto p-5 pb-20 relative bg-slate-50/50 scroll-smooth">
+              {/* 左側連接線 */}
+              <div className="absolute left-9 top-5 bottom-10 w-0.5 bg-indigo-100 z-0"></div>
+              
+              {currentLocations.map((loc, index) => {
+                const isSelected = loc.id === activeLocationId;
+                const prevLoc = index > 0 ? currentLocations[index - 1] : null;
+                const nextLoc = index < currentLocations.length - 1 ? currentLocations[index + 1] : null;
+                
+                // 建立 Google Map 導航連結
+                const gMapUrl = `https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lng}`;
+                const gMapDirUrl = prevLoc 
+                  ? `https://www.google.com/maps/dir/?api=1&origin=${prevLoc.lat},${prevLoc.lng}&destination=${loc.lat},${loc.lng}&travelmode=transit`
+                  : gMapUrl;
+
+                return (
+                  <div 
+                    key={loc.id} 
+                    id={`loc-${loc.id}`}
+                    className={`relative z-10 flex mb-6 transition-all duration-300 ${isSelected ? 'opacity-100' : 'opacity-70 hover:opacity-100 cursor-pointer'}`}
+                    onClick={() => setActiveLocationId(loc.id)}
+                  >
+                    {/* 左側時間與圓點 */}
+                    <div className="flex flex-col items-center mr-4 shrink-0 w-12">
+                      <span className={`text-xs font-bold mb-1 ${isSelected ? 'text-indigo-600' : 'text-slate-500'}`}>
+                        {loc.time}
+                      </span>
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center border-[3px] transition-colors ${
+                        isSelected ? 'border-indigo-600 bg-white' : 'border-indigo-200 bg-slate-100'
+                      }`}>
+                        {isSelected && <div className="w-2 h-2 rounded-full bg-indigo-600" />}
+                      </div>
+                    </div>
+
+                    {/* 右側內容卡片 */}
+                    <div className={`flex-1 rounded-2xl p-4 transition-all duration-300 border ${
+                      isSelected 
+                        ? 'bg-white border-indigo-200 shadow-lg shadow-indigo-100/50 ring-1 ring-indigo-50' 
+                        : 'bg-white border-slate-100 shadow-sm'
+                    }`}>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="flex items-center space-x-2 mb-1">
+                            <span className={`w-7 h-7 flex items-center justify-center rounded-lg text-white ${
+                              loc.type === 'hotel' ? 'bg-indigo-500' : 
+                              loc.type === 'food' ? 'bg-orange-500' : 
+                              loc.type === 'airport' ? 'bg-sky-500' : 'bg-teal-500'
+                            }`}>
+                              {getIcon(loc.type)}
+                            </span>
+                            <h3 className={`font-bold text-lg ${isSelected ? 'text-slate-900' : 'text-slate-700'}`}>
+                              {loc.name}
+                            </h3>
+                          </div>
+                          <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                            {loc.desc}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* 選中時展開的詳細資訊與導航 */}
+                      {isSelected && (
+                        <div className="mt-4 pt-4 border-t border-slate-100 animate-in">
+                          
+                          {/* 前後景點關係 */}
+                          <div className="bg-slate-50 rounded-xl p-3 mb-4 space-y-2 text-sm">
+                            {prevLoc ? (
+                              <div className="flex items-center text-slate-600">
+                                <i className="fa-solid fa-circle-arrow-down text-indigo-400 mr-2 shrink-0"></i>
+                                <span className="truncate flex-1">來自：<span className="font-medium text-slate-800">{prevLoc.name}</span></span>
+                                <i className="fa-solid fa-train-subway text-slate-400 ml-2 shrink-0"></i>
+                              </div>
+                            ) : (
+                              <div className="flex items-center text-slate-600">
+                                <i className="fa-solid fa-circle-check text-emerald-500 mr-2 shrink-0"></i>
+                                <span className="font-medium">今日行程起點</span>
+                              </div>
+                            )}
+                            
+                            {nextLoc ? (
+                              <div className="flex items-center text-slate-600 pt-1 border-t border-slate-200">
+                                <i className="fa-solid fa-location-arrow text-teal-500 mr-2 shrink-0"></i>
+                                <span className="truncate flex-1">前往：<span className="font-medium text-slate-800">{nextLoc.name}</span></span>
+                                <span className="text-xs font-mono text-slate-400 ml-2">{nextLoc.time}</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center text-slate-600 pt-1 border-t border-slate-200">
+                                <i className="fa-solid fa-bed text-indigo-500 mr-2 shrink-0"></i>
+                                <span className="font-medium">今日行程終點</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Google Maps 動作按鈕 */}
+                          <div className="flex space-x-2">
+                            {prevLoc && (
+                              <a 
+                                href={gMapDirUrl} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="flex-1 flex items-center justify-center space-x-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                              >
+                                <i className="fa-solid fa-train-subway"></i>
+                                <span>大眾運輸導航</span>
+                              </a>
+                            )}
+                            <a 
+                              href={gMapUrl} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="flex-1 flex items-center justify-center space-x-1.5 border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                            >
+                              <i className="fa-solid fa-arrow-up-right-from-square"></i>
+                              <span>Google 地圖</span>
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
