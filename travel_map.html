@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>羅東・三星・宜蘭 三天兩夜互動行程地圖 (2026/12/30–2027/01/01)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --day1: #2563eb;
+      --day2: #059669;
+      --day3: #d97706;
+      --accent: #0f172a;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+      z-index: 1000;
+    }
+    header .title-wrap h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    header .title-wrap p {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255,255,255,0.22); }
+    .btn.primary { background: #38bdf8; color: #0f172a; border-color: #38bdf8; font-weight: 600; }
+    .btn.primary:hover { background: #7dd3fc; }
+    .btn.playing { background: #f43f5e; border-color: #f43f5e; color: #fff; }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 430px;
+      max-width: 100%;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      z-index: 500;
+    }
+
+    /* Day tabs */
+    .day-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .day-tab {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 4px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .day-tab small { display: block; font-size: 0.65rem; font-weight: 400; color: var(--muted); margin-top: 1px; }
+    .day-tab.active[data-day="all"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .day-tab.active[data-day="1"] { background: var(--day1); color: #fff; border-color: var(--day1); }
+    .day-tab.active[data-day="2"] { background: var(--day2); color: #fff; border-color: var(--day2); }
+    .day-tab.active[data-day="3"] { background: var(--day3); color: #fff; border-color: var(--day3); }
+    .day-tab.active small { color: rgba(255,255,255,0.85); }
+
+    /* Option Switchers bar */
+    .options-panel {
+      padding: 10px 14px;
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .options-panel h2 {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .option-group {
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .option-group:last-child { margin-bottom: 0; }
+    .option-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text);
+      min-width: 70px;
+    }
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      flex: 1;
+    }
+    .pill {
+      font-size: 0.71rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill:hover { border-color: #64748b; }
+    .pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .pill.active.d1 { background: var(--day1); border-color: var(--day1); }
+    .pill.active.d2 { background: var(--day2); border-color: var(--day2); }
+
+    /* Scrollable content */
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+    }
+
+    .day-section { margin-bottom: 18px; }
+    .day-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--border);
+    }
+    .day-badge {
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .day-badge.d1 { background: var(--day1); }
+    .day-badge.d2 { background: var(--day2); }
+    .day-badge.d3 { background: var(--day3); }
+    .day-title { font-size: 0.9rem; font-weight: 700; }
+
+    .train-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 0.74rem;
+      line-height: 1.5;
+      color: #1e3a8a;
+    }
+    .train-banner strong { color: #1d4ed8; }
+
+    /* Timeline items */
+    .stop-card {
+      display: flex;
+      gap: 10px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .stop-card:hover {
+      border-color: #94a3b8;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.06);
+    }
+    .stop-card.selected {
+      border-color: var(--day1);
+      background: #f8fafc;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.18);
+    }
+    .stop-card.selected.d2 {
+      border-color: var(--day2);
+      box-shadow: 0 0 0 2px rgba(5,150,105,0.18);
+    }
+    .stop-card.selected.d3 {
+      border-color: var(--day3);
+      box-shadow: 0 0 0 2px rgba(217,119,6,0.18);
+    }
+    .stop-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .stop-num.d1 { background: var(--day1); }
+    .stop-num.d2 { background: var(--day2); }
+    .stop-num.d3 { background: var(--day3); }
+    .stop-body { flex: 1; min-width: 0; }
+    .stop-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stop-name { font-size: 0.86rem; font-weight: 700; color: var(--text); }
+    .stop-time { font-size: 0.71rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .stop-tag {
+      display: inline-block;
+      font-size: 0.65rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-top: 3px;
+      margin-right: 4px;
+    }
+    .stop-tag.alt { background: #fef3c7; color: #92400e; }
+    .stop-tag.warn { background: #fee2e2; color: #991b1b; }
+    .stop-note {
+      font-size: 0.74rem;
+      color: #475569;
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+
+    /* Notes collapsible */
+    .notes-box {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+    .notes-box summary {
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--accent);
+    }
+    .notes-box summary::-webkit-details-marker { display: none; }
+    .notes-content {
+      padding: 0 12px 12px;
+      font-size: 0.74rem;
+      line-height: 1.55;
+      color: #334155;
+      border-top: 1px solid var(--border);
+    }
+    .notes-content h4 {
+      font-size: 0.76rem;
+      margin: 10px 0 4px;
+      color: #0f172a;
+    }
+    .notes-content ul { padding-left: 16px; }
+    .notes-content li { margin-bottom: 3px; }
+
+    /* Map */
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+    }
+    #map { width: 100%; height: 100%; }
+
+    .map-legend {
+      position: absolute;
+      bottom: 18px;
+      right: 12px;
+      background: rgba(255,255,255,0.95);
+      padding: 8px 12px;
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      font-size: 0.72rem;
+      z-index: 600;
+      border: 1px solid var(--border);
+      line-height: 1.6;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* Custom Leaflet markers */
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      border: 2.5px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      transition: transform 0.15s ease;
+    }
+    .custom-marker.active {
+      transform: scale(1.28);
+      box-shadow: 0 0 0 4px rgba(15,23,42,0.22), 0 3px 10px rgba(0,0,0,0.4);
+    }
+
+    .popup-title { font-size: 0.92rem; font-weight: 700; margin-bottom: 3px; }
+    .popup-meta { font-size: 0.74rem; color: #64748b; margin-bottom: 5px; }
+    .popup-desc { font-size: 0.78rem; color: #334155; line-height: 1.45; margin-bottom: 6px; }
+    .popup-link {
+      display: inline-block;
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: #2563eb;
+      text-decoration: none;
+    }
+    .popup-link:hover { text-decoration: underline; }
+
+    /* Mobile responsive */
+    @media (max-width: 860px) {
+      body { height: auto; min-height: 100vh; overflow: auto; }
+      .layout { flex-direction: column-reverse; }
+      .map-wrap { height: 48vh; min-height: 300px; flex: none; }
+      .sidebar { width: 100%; border-right: none; border-top: 1px solid var(--border); }
+      .sidebar-scroll { overflow-y: visible; }
+      header { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="title-wrap">
+    <h1>羅東・三星・宜蘭 三天兩夜行程地圖</h1>
+    <p>2026/12/30（三）～ 2027/01/01（五）｜住宿：羅東玖屋文旅｜交通：台鐵 + 胖胖租車（機車）</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn primary" id="btnPlay" title="依序飛往各景點顯示轉移">▶ 播放路線轉移</button>
+    <button class="btn" id="btnFit">總覽地圖</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="day-tabs">
+      <button class="day-tab active" data-day="all">全部<small>3天2夜</small></button>
+      <button class="day-tab" data-day="1">Day 1<small>12/30 (三)</small></button>
+      <button class="day-tab" data-day="2">Day 2<small>12/31 (四)</small></button>
+      <button class="day-tab" data-day="3">Day 3<small>01/01 (五)</small></button>
+    </div>
+
+    <div class="options-panel">
+      <h2>備選方案切換（地圖與路線同步更新）</h2>
+      <div class="option-group">
+        <span class="option-label">D1 午餐</span>
+        <div class="pill-group" data-opt="d1Lunch">
+          <button class="pill active d1" data-val="normal">正常小籠湯包</button>
+          <button class="pill d1" data-val="shangzan">上讚麵</button>
+          <button class="pill d1" data-val="dugu">帝爺廟口喥咕麵 (備)</button>
+        </div>
+      </div>
+      <div class="option-group">
+        <span class="option-label">D2 午餐</span>
+        <div class="pill-group" data-opt="d2Lunch">
+          <button class="pill active d2" data-val="ncfta">傳藝園區內用餐</button>
+          <button class="pill d2" data-val="midiao">秘雕牛肉麵</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-scroll" id="sidebarScroll">
+      <div id="itineraryList"></div>
+
+      <details class="notes-box" open>
+        <summary>
+          <span>📌 注意事項、其他備選與雨天室內備案</span>
+          <span>▼</span>
+        </summary>
+        <div class="notes-content">
+          <h4>待辦事項</h4>
+          <ul>
+            <li><strong>去程台鐵購票</strong>：自強(3000) 108次（09:31 新竹→10:36 臺北）轉 <strong>太魯閣 218次</strong>（10:53 臺北→12:12 羅東）。太魯閣不發售無座票，務必提前買對號座。</li>
+            <li><strong>Day 1 晚餐訂位</strong>：富美海鮮火鍋 羅東店（03-9561807），建議提前預訂 18:00 用餐。</li>
+            <li><strong>元旦營業再確認</strong>：羅東鎮農會展售館出發前一週可致電 (03) 957-4525 確認 1/1 開館時間；秘雕牛肉麵若跨年當天前往可致電 03-9504770。</li>
+          </ul>
+
+          <h4>Day 1 午餐其他備選（皆週三下午有開）</h4>
+          <ul>
+            <li><strong>羅東在地特色</strong>：羅東北門蒜味肉羹（中正路32號，08:30–17:30 無午休）、羅東肉羹番創始店（民權路185-1號，國宴肉捲）、羅東義豐蔥油派（13:30 後開賣，可加點）、羅東紅豆湯圓（中山路三段180號）。</li>
+            <li><strong>車站／公正路周邊</strong>：三兩三雞肉飯（和平路111之2號，11:00–19:30 無午休）、好運牛湯麵（和平路152號，午餐至14:30）、征香排骨大王（公正路，09:00–19:00）、飲廊 Corridor（11:00 後無午休）、財記港式臭豆腐（14:00 開）。</li>
+            <li><em>避雷提醒：林場肉羹、鴨肉送皆為每週三固定公休。</em></li>
+          </ul>
+
+          <h4>雨天室內備案（僅列備註，不計入地圖路線）</h4>
+          <ul>
+            <li><strong>羅東／五結</strong>：羅東文化工場天空藝廊（09:00–17:00，週三 12/30 有開；每月最後一日休館故 12/31 避開）、中興文化創意園區室內館（10:00–18:00，週三休、適合 Day 2 週四雨備）。</li>
+            <li><strong>宜蘭市區（週三皆有開、免費）</strong>：宜蘭酒廠甲子蘭酒文物館（舊城西路3號，08:30–17:00，近新月廣場）、超品起司烘焙工坊（大坡路二段255號，10:00–17:00）、菌寶貝博物館／橘之鄉／亞典蛋糕密碼館（梅洲一路／二路一帶，09:00–17:00）。</li>
+            <li><em>避雷提醒：樂色山（積木博物館）、玉兔鉛筆學校皆為每週三公休。</em></li>
+          </ul>
+
+          <h4>冬季與連假小提醒</h4>
+          <ul>
+            <li>12 月底約 <strong>17:00 天黑</strong>，Day 1 建議 16:00 前抵安農溪落羽松；晚間騎車備妥保暖外套與雨具。</li>
+            <li>Day 2 跨年夜羅東夜市人潮多、周邊難停車，建議先回玖屋文旅放車再步行或提早 17:30 去吃。</li>
+            <li>Day 3 還車前預留約 5 分鐘加油；若買奕順軒奶凍捲等冷藏伴手禮，留意返程保冷。</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <main class="map-wrap">
+    <div id="map"></div>
+    <div class="map-legend">
+      <div><span class="legend-dot" style="background:var(--day1)"></span>Day 1 (12/30 週三)</div>
+      <div><span class="legend-dot" style="background:var(--day2)"></span>Day 2 (12/31 週四 跨年)</div>
+      <div><span class="legend-dot" style="background:var(--day3)"></span>Day 3 (01/01 週五 元旦)</div>
+    </div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const DAY_COLORS = { 1: '#2563eb', 2: '#059669', 3: '#d97706' };
+  const DAY_META = {
+    1: { badge: 'Day 1', title: '12/30 (三) 新竹 → 羅東 → 三星 → 冬山' },
+    2: { badge: 'Day 2', title: '12/31 (四) 五結傳藝／虎牌 → 羅東夜市（跨年夜）' },
+    3: { badge: 'Day 3', title: '01/01 (五) 落羽松 → 伴手禮 → 還車返程（元旦）' }
+  };
+
+  // Alternative definitions
+  const D1_LUNCH_OPTIONS = {
+    normal: {
+      name: '正常鮮肉小籠湯包（羅東店）',
+      lat: 24.6738, lng: 121.7675,
+      address: '宜蘭縣羅東鎮南門路7號',
+      desc: '營業時間 06:10–13:30（週日、一公休）。⚠️ 抵達超過 13:30 則改切換至「帝爺廟口喥咕麵」。',
+      tags: [{ text: '首選', cls: '' }, { text: '13:30 打烊', cls: 'warn' }]
+    },
+    shangzan: {
+      name: '上讚麵（民生店）',
+      lat: 24.6768, lng: 121.7662,
+      address: '宜蘭縣羅東鎮民生路150號',
+      desc: '營業時間 07:00–13:30（週一公休）。⚠️ 抵達超過 13:30 則改切換至「帝爺廟口喥咕麵」。',
+      tags: [{ text: '首選', cls: '' }, { text: '13:30 打烊', cls: 'warn' }]
+    },
+    dugu: {
+      name: '羅東帝爺廟口喥咕麵',
+      lat: 24.6789, lng: 121.7663,
+      address: '宜蘭縣羅東鎮中山路三段242號',
+      desc: '營業時間 09:30–18:30（週二公休，週三無午休營業）。最有羅東味的在地古早味乾麵＋餛飩魚丸湯。',
+      tags: [{ text: '第一備選', cls: 'alt' }, { text: '週三無午休', cls: '' }]
+    }
+  };
+
+  const D2_LUNCH_OPTIONS = {
+    ncfta: {
+      name: '宜蘭傳藝園區內用餐',
+      lat: 24.6844, lng: 121.8232,
+      address: '宜蘭縣五結鄉五濱路二段201號',
+      desc: '直接於傳藝園區內美食區用餐，免再移動，接續下午虎牌米粉很輕鬆。',
+      tags: [{ text: '省移動', cls: '' }]
+    },
+    midiao: {
+      name: '秘雕牛肉麵',
+      lat: 24.6680, lng: 121.8211,
+      address: '宜蘭縣五結鄉親河路一段83號',
+      desc: '約 10:30–19:00（主要休週六，週四 12/31 有開，跨年當天建議先致電 03-9504770 確認）。距傳藝騎車約 10 分鐘。',
+      tags: [{ text: '備選', cls: 'alt' }]
+    }
+  };
+
+  // App state
+  const state = {
+    dayFilter: 'all',
+    d1Lunch: 'normal',
+    d2Lunch: 'ncfta',
+    selectedKey: null
+  };
+
+  function buildStops() {
+    const lunch1 = D1_LUNCH_OPTIONS[state.d1Lunch];
+    const lunch2 = D2_LUNCH_OPTIONS[state.d2Lunch];
+
+    return [
+      // Day 1
+      {
+        key: 'd1-station', day: 1, time: '12:12',
+        name: '羅東火車站（抵達）',
+        lat: 24.67793, lng: 121.77437,
+        address: '宜蘭縣羅東鎮公正路2號',
+        desc: '搭乘自強(3000) 108次（09:31 新竹→10:36 臺北）轉太魯閣 218次（10:53 臺北→12:12 羅東），轉乘緩衝 17 分鐘。',
+        tags: [{ text: '台鐵抵達', cls: '' }]
+      },
+      {
+        key: 'd1-rental', day: 1, time: '12:15–12:35',
+        name: '胖胖租車（羅東店）',
+        lat: 24.6784, lng: 121.7702,
+        address: '宜蘭縣羅東鎮安平路31號',
+        desc: '已預約取車（機車），電話 03-9551881。',
+        tags: [{ text: '已預約', cls: '' }]
+      },
+      {
+        key: 'd1-lunch', day: 1, time: '12:40–13:25',
+        ...lunch1
+      },
+      {
+        key: 'd1-hotel', day: 1, time: '13:30–14:00',
+        name: '玖屋文旅（寄放行李）',
+        lat: 24.67986, lng: 121.75748,
+        address: '宜蘭縣羅東鎮公正路511號',
+        desc: '15:00 後 Check-in，先寄放行李後出發前往三星鄉。就在羅東運動公園旁！',
+        tags: [{ text: '住宿', cls: '' }]
+      },
+      {
+        key: 'd1-onion', day: 1, time: '14:25–15:30',
+        name: '三星青蔥文化館',
+        lat: 24.66822, lng: 121.65236,
+        address: '宜蘭縣三星鄉中山路二段41號',
+        desc: '平日 08:30–17:00，免費參觀，展示三星蔥文化與在地農特產。',
+        tags: [{ text: '免費參觀', cls: '' }]
+      },
+      {
+        key: 'd1-cypress', day: 1, time: '15:40–16:40',
+        name: '安農溪落羽松秘境',
+        lat: 24.6728, lng: 121.6883,
+        address: '宜蘭縣三星鄉照林路二段103-12號（田心橋旁）',
+        desc: '12 月底正值轉紅期！約 17:00 天黑，建議 16:00 前抵達拍照。',
+        tags: [{ text: '趁亮拍照', cls: '' }]
+      },
+      {
+        key: 'd1-dinner', day: 1, time: '18:00–19:45',
+        name: '富美海鮮火鍋（羅東店）',
+        lat: 24.676436, lng: 121.771044,
+        address: '宜蘭縣羅東鎮民生路6號2樓（羅東民生市場二樓）',
+        desc: '平日 11:00–14:00、17:00–21:00（03-9561807，最後點餐 21:00）。南方澳老字號，可單點或一魚兩吃；位於羅東市區，吃完接著跑飯後行程很順。',
+        tags: [{ text: '已選定', cls: '' }, { text: '羅東市區', cls: '' }]
+      },
+      {
+        key: 'd1-qinggou', day: 1, time: '19:55–20:50',
+        name: '清溝夜市（週三限定）',
+        lat: 24.66147, lng: 121.76096,
+        address: '宜蘭縣冬山鄉清溝路（永興路至永清路間）',
+        desc: '每週三 18:00–23:00 限定擺攤！剛好 12/30 是週三，距富美羅東店騎車約 6 分鐘，吃飽剛好散步逛在地流動夜市。',
+        tags: [{ text: '週三限定', cls: 'alt' }, { text: '18:00–23:00', cls: '' }]
+      },
+      {
+        key: 'd1-dongshan', day: 1, time: '21:00–21:40',
+        name: '冬山火車站＆舊河道夜景',
+        lat: 24.6363, lng: 121.7921,
+        address: '宜蘭縣冬山鄉中正路1-1號',
+        desc: '每日點燈至 23:00，瓜棚造型車站與舊河道步道夜間光影很漂亮，適合飯後吹風散步再回玖屋文旅。',
+        tags: [{ text: '夜景散步', cls: '' }]
+      },
+
+      // Day 2
+      {
+        key: 'd2-hotel', day: 2, time: '07:30–08:45',
+        name: '玖屋文旅（早餐出發）',
+        lat: 24.67986, lng: 121.75748,
+        address: '宜蘭縣羅東鎮公正路511號',
+        desc: '早餐時段 07:00–10:00（2 樓中西式自助吧）。',
+        tags: [{ text: '飯店早餐', cls: '' }]
+      },
+      {
+        key: 'd2-ncfta', day: 2, time: '09:15–12:30',
+        name: '宜蘭傳藝園區',
+        lat: 24.6841, lng: 121.8236,
+        address: '宜蘭縣五結鄉五濱路二段201號',
+        desc: '每日 09:00–18:00 開放，全年無休（僅除夕休園）。',
+        tags: []
+      },
+      {
+        key: 'd2-lunch', day: 2, time: '12:30–13:30',
+        ...lunch2
+      },
+      {
+        key: 'd2-tiger', day: 2, time: '13:45–16:30',
+        name: '虎牌米粉觀光工廠',
+        lat: 24.6812, lng: 121.8153,
+        address: '宜蘭縣五結鄉利興三路5號',
+        desc: '每日 09:00–17:30（⚠️ 售票至 16:30 止），懷舊復古造景與米粉 DIY。',
+        tags: [{ text: '16:30 停售', cls: 'warn' }]
+      },
+      {
+        key: 'd2-nightmarket', day: 2, time: '17:30–20:30',
+        name: '羅東夜市（晚餐）',
+        lat: 24.6770, lng: 121.7680,
+        address: '宜蘭縣羅東鎮民權路／民生路／公園路一帶',
+        desc: '跨年夜人潮較多，建議先回玖屋文旅停車或提早 17:30 前往避開尖峰；外圍的「羅東紅豆湯圓」（中山路三段180號，至 21:30）可順道吃甜品，鄰近的羅東文化工場戶外廣場也可夜間散步。',
+        tags: [{ text: '跨年夜', cls: 'alt' }]
+      },
+
+      // Day 3
+      {
+        key: 'd3-park', day: 3, time: '07:00–07:45',
+        name: '羅東運動公園（落羽松）',
+        lat: 24.6822, lng: 121.7574,
+        address: '宜蘭縣羅東鎮公正路666號',
+        desc: '就在玖屋文旅旁，早餐前走路就能輕鬆散步賞落羽松。',
+        tags: [{ text: '飯店旁步行', cls: '' }]
+      },
+      {
+        key: 'd3-hotel', day: 3, time: '07:45–09:15',
+        name: '玖屋文旅（早餐＆退房）',
+        lat: 24.67986, lng: 121.75748,
+        address: '宜蘭縣羅東鎮公正路511號',
+        desc: '早餐 07:00–10:00，建議約 09:15 退房帶齊行李，直接銜接奕順軒開門時間。',
+        tags: [{ text: '退房', cls: '' }]
+      },
+      {
+        key: 'd3-yishunxuan', day: 3, time: '09:30–10:05',
+        name: '奕順軒（羅東民權店）',
+        lat: 24.67668, lng: 121.76587,
+        address: '宜蘭縣羅東鎮民權路160號',
+        desc: '元旦照常營業（09:30–21:30），建議開門就去買避免連假排隊；冷藏品留意保冷。',
+        tags: [{ text: '09:30 開門', cls: '' }]
+      },
+      {
+        key: 'd3-rental', day: 3, time: '10:15–10:30',
+        name: '胖胖租車（還車）',
+        lat: 24.6784, lng: 121.7702,
+        address: '宜蘭縣羅東鎮安平路31號',
+        desc: '記得預留約 5 分鐘加油再前往還車，並檢查隨身物品。',
+        tags: [{ text: '記得加油', cls: 'alt' }]
+      },
+      {
+        key: 'd3-fa', day: 3, time: '10:35–11:00',
+        name: '羅東鎮農會農特產品展售館',
+        lat: 24.6788, lng: 121.7731,
+        address: '宜蘭縣羅東鎮倉前路14號（羅東火車站前）',
+        desc: '一般時間 08:30–17:30（03-9574525，元旦前建議電話確認）。就在車站正對面。',
+        tags: [{ text: '站前順路', cls: '' }]
+      },
+      {
+        key: 'd3-station', day: 3, time: '11:17',
+        name: '羅東火車站（返程出發）',
+        lat: 24.67793, lng: 121.77437,
+        address: '宜蘭縣羅東鎮公正路2號',
+        desc: '回程車票已確定，建議 11:05 前進站候車。',
+        tags: [{ text: '回程已訂票', cls: '' }]
+      }
+    ];
+  }
+
+  // Initialize Leaflet map with file://-compatible base layers (OSM blocks missing Referer on file://)
+  // Disable default scrollWheelZoom and use a locked one-step wheel handler to prevent continuous zooming
+  const map = L.map('map', { zoomControl: true, scrollWheelZoom: false, zoomSnap: 0.5, zoomDelta: 0.5 }).setView([24.705, 121.745], 12);
+
+  // Momentum-aware single-step wheel zoom:
+  // Distinguishes a single flick's decaying inertia tail from a brand-new intentional scroll click/flick
+  (function setupSingleStepWheelZoom(mapInstance) {
+    const container = mapInstance.getContainer();
+    let lastEventTime = 0;
+    let lastZoomTime = 0;
+    let lastDir = 0;
+    let prevAbs = 0;
+    const PAUSE_RESET_MS = 90;   // Brief gap between events => new intentional notch/gesture
+    const MIN_STEP_GAP_MS = 120; // Hard floor to prevent browser duplicate wheel ticks
+    const SPIKE_RATIO = 1.4;     // Rising deltaY during a stream => new flick, not decaying inertia
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.deltaY === 0) return;
+
+      const now = Date.now();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      const abs = Math.abs(e.deltaY);
+      const timeSinceLastEvent = now - lastEventTime;
+
+      const isReversed = dir !== lastDir;
+      const isNewGesture = timeSinceLastEvent > PAUSE_RESET_MS;
+      const isAccelSpike = abs > prevAbs * SPIKE_RATIO && abs >= 20;
+
+      // Update tracking for the next event BEFORE any early return
+      lastEventTime = now;
+      prevAbs = abs;
+
+      const shouldZoom = isReversed || ((isNewGesture || isAccelSpike) && (now - lastZoomTime) >= MIN_STEP_GAP_MS);
+      if (!shouldZoom) {
+        return;
+      }
+
+      const ZOOM_STEP = 0.5;
+      const currentZoom = Math.round(mapInstance.getZoom() / ZOOM_STEP) * ZOOM_STEP;
+      const nextZoom = Math.max(
+        mapInstance.getMinZoom(),
+        Math.min(mapInstance.getMaxZoom(), currentZoom + dir * ZOOM_STEP)
+      );
+
+      lastZoomTime = now;
+      lastDir = dir;
+
+      if (nextZoom !== mapInstance.getZoom()) {
+        const containerPoint = mapInstance.mouseEventToContainerPoint(e);
+        mapInstance.setZoomAround(containerPoint, nextZoom, { animate: true });
+      }
+    }, { passive: false });
+  })(map);
+
+  const baseLayerDefs = [
+    {
+      name: '臺灣通用電子地圖 (NLSC)',
+      layer: L.tileLayer('https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">國土測繪中心</a>'
+      })
+    },
+    {
+      name: 'Esri 街道圖',
+      layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri'
+      })
+    },
+    {
+      name: 'Esri 地形圖',
+      layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri'
+      })
+    },
+    {
+      name: '衛星影像 (NLSC)',
+      layer: L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener">國土測繪中心</a>'
+      })
+    },
+    {
+      name: 'OpenTopoMap 地形圖',
+      layer: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        maxZoom: 17,
+        attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap'
+      })
+    }
+  ];
+
+  const baseLayersMap = {};
+  baseLayerDefs.forEach(item => { baseLayersMap[item.name] = item.layer; });
+
+  // Automatic fallback if the active provider fails to load tiles
+  const fallbackOrder = [0, 1, 2, 4]; // NLSC EMAP -> Esri Street -> Esri Topo -> OpenTopoMap
+  let currentBaseIdx = 0;
+  let errorCount = 0;
+  const triedFallback = new Set([0]);
+  const ERROR_THRESHOLD = 6;
+
+  baseLayerDefs[0].layer.addTo(map);
+  L.control.layers(baseLayersMap, null, { position: 'topright', collapsed: true }).addTo(map);
+
+  map.on('baselayerchange', (e) => {
+    const idx = baseLayerDefs.findIndex(item => item.layer === e.layer);
+    if (idx !== -1) {
+      currentBaseIdx = idx;
+      errorCount = 0;
+      triedFallback.add(idx);
+    }
+  });
+
+  baseLayerDefs.forEach((item, idx) => {
+    item.layer.on('tileload', () => {
+      if (currentBaseIdx === idx) errorCount = 0;
+    });
+    item.layer.on('tileerror', () => {
+      if (currentBaseIdx !== idx) return;
+      errorCount++;
+      if (errorCount >= ERROR_THRESHOLD) {
+        const nextIdx = fallbackOrder.find(i => !triedFallback.has(i));
+        if (nextIdx !== undefined) {
+          console.warn(`圖磚載入失敗過多，自動切換備援底圖：${baseLayerDefs[nextIdx].name}`);
+          triedFallback.add(nextIdx);
+          errorCount = 0;
+          map.removeLayer(item.layer);
+          baseLayerDefs[nextIdx].layer.addTo(map);
+          currentBaseIdx = nextIdx;
+        }
+      }
+    });
+  });
+
+  const markerLayer = L.layerGroup().addTo(map);
+  const routeLayer = L.layerGroup().addTo(map);
+  let markerMap = {};
+  let visibleStops = [];
+  let playTimer = null;
+  let playIndex = 0;
+
+  function gmapsUrl(stop) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name + ' ' + stop.address)}`;
+  }
+
+  function createArrowHead(from, to, color) {
+    const midLat = (from[0] + to[0]) / 2;
+    const midLng = (from[1] + to[1]) / 2;
+    const angle = Math.atan2(to[0] - from[0], to[1] - from[1]) * 180 / Math.PI;
+    // Rotate SVG right-pointing arrow to match bearing (Leaflet lat/lng approx)
+    const rot = -angle;
+    const icon = L.divIcon({
+      className: '',
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
+      html: `<svg width="14" height="14" viewBox="0 0 14 14" style="transform:rotate(${rot}deg);filter:drop-shadow(0 1px 1px rgba(255,255,255,0.9));">
+               <path d="M2 2 L12 7 L2 12 L4.5 7 Z" fill="${color}" />
+             </svg>`
+    });
+    return L.marker([midLat, midLng], { icon, interactive: false });
+  }
+
+  function renderAll(fitBounds = true) {
+    stopPlayback();
+    const allStops = buildStops();
+    visibleStops = state.dayFilter === 'all'
+      ? allStops
+      : allStops.filter(s => String(s.day) === state.dayFilter);
+
+    // 1. Render sidebar list
+    const listEl = document.getElementById('itineraryList');
+    listEl.innerHTML = '';
+
+    const daysToShow = state.dayFilter === 'all' ? [1, 2, 3] : [Number(state.dayFilter)];
+    daysToShow.forEach(d => {
+      const section = document.createElement('section');
+      section.className = 'day-section';
+
+      const meta = DAY_META[d];
+      const header = document.createElement('div');
+      header.className = 'day-header';
+      header.innerHTML = `<span class="day-badge d${d}">${meta.badge}</span><span class="day-title">${meta.title}</span>`;
+      section.appendChild(header);
+
+      if (d === 1) {
+        const banner = document.createElement('div');
+        banner.className = 'train-banner';
+        banner.innerHTML = `🚆 <strong>去程班次</strong>：自強(3000) 108次 09:31 新竹→10:36 臺北 ／ <strong>轉乘 17 分</strong> ／ 太魯閣 218次 10:53 臺北→12:12 羅東`;
+        section.appendChild(banner);
+      }
+
+      const dayStops = visibleStops.filter(s => s.day === d);
+      dayStops.forEach((stop, idx) => {
+        const card = document.createElement('div');
+        card.className = `stop-card ${state.selectedKey === stop.key ? 'selected d' + d : ''}`;
+        card.dataset.key = stop.key;
+
+        const tagsHtml = (stop.tags || [])
+          .map(t => `<span class="stop-tag ${t.cls}">${t.text}</span>`).join('');
+
+        card.innerHTML = `
+          <div class="stop-num d${d}">${idx + 1}</div>
+          <div class="stop-body">
+            <div class="stop-top">
+              <span class="stop-name">${stop.name}</span>
+              <span class="stop-time">${stop.time}</span>
+            </div>
+            <div>${tagsHtml}</div>
+            <div class="stop-note">${stop.desc}</div>
+          </div>
+        `;
+        card.addEventListener('click', () => focusStop(stop.key, true));
+        section.appendChild(card);
+      });
+
+      listEl.appendChild(section);
+    });
+
+    // 2. Render map markers & route polylines
+    markerLayer.clearLayers();
+    routeLayer.clearLayers();
+    markerMap = {};
+
+    const boundsCoords = [];
+
+    daysToShow.forEach(d => {
+      const color = DAY_COLORS[d];
+      const dayStops = visibleStops.filter(s => s.day === d);
+      const latlngs = dayStops.map(s => [s.lat, s.lng]);
+
+      if (latlngs.length > 1) {
+        L.polyline(latlngs, {
+          color: '#fff',
+          weight: 6,
+          opacity: 0.75
+        }).addTo(routeLayer);
+
+        L.polyline(latlngs, {
+          color,
+          weight: 3.5,
+          opacity: 0.9,
+          dashArray: d === 2 ? '8 6' : (d === 3 ? '4 6' : null)
+        }).addTo(routeLayer);
+
+        // Add subtle direction arrows between sufficiently separated stops
+        for (let i = 0; i < latlngs.length - 1; i++) {
+          const dist = map.distance(latlngs[i], latlngs[i + 1]);
+          if (dist > 600) {
+            createArrowHead(latlngs[i], latlngs[i + 1], color).addTo(routeLayer);
+          }
+        }
+      }
+
+      dayStops.forEach((stop, idx) => {
+        // Small offset when two stops share exact coords (e.g., hotel/station across days)
+        let lat = stop.lat;
+        let lng = stop.lng;
+        if (state.dayFilter === 'all') {
+          if (stop.key === 'd2-hotel') { lat += 0.00022; lng += 0.00022; }
+          if (stop.key === 'd3-hotel') { lat -= 0.00022; lng -= 0.00022; }
+          if (stop.key === 'd3-station') { lat += 0.00022; lng += 0.00022; }
+          if (stop.key === 'd3-rental') { lat += 0.00018; lng += 0.00018; }
+        }
+
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          popupAnchor: [0, -14],
+          html: `<div class="custom-marker d${d} ${state.selectedKey === stop.key ? 'active' : ''}" style="background:${color}">${idx + 1}</div>`
+        });
+
+        const marker = L.marker([lat, lng], { icon })
+          .bindPopup(`
+            <div class="popup-title">${idx + 1}. ${stop.name}</div>
+            <div class="popup-meta">Day ${d}｜${stop.time}｜${stop.address}</div>
+            <div class="popup-desc">${stop.desc}</div>
+            <a class="popup-link" href="${gmapsUrl(stop)}" target="_blank" rel="noopener">在 Google 地圖開啟 ↗</a>
+          `);
+
+        marker.on('click', () => {
+          highlightCard(stop.key, false);
+        });
+
+        marker.addTo(markerLayer);
+        markerMap[stop.key] = { marker, stop, latlng: [lat, lng] };
+        boundsCoords.push([lat, lng]);
+      });
+    });
+
+    if (fitBounds && boundsCoords.length > 0) {
+      map.fitBounds(boundsCoords, { padding: [45, 45], maxZoom: 15 });
+    }
+  }
+
+  function highlightCard(key, scrollIntoView = true) {
+    state.selectedKey = key;
+    document.querySelectorAll('.stop-card').forEach(el => {
+      const stop = visibleStops.find(s => s.key === el.dataset.key);
+      el.classList.remove('selected', 'd1', 'd2', 'd3');
+      if (el.dataset.key === key && stop) {
+        el.classList.add('selected', 'd' + stop.day);
+        if (scrollIntoView) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    });
+    document.querySelectorAll('.custom-marker').forEach(el => el.classList.remove('active'));
+    const entry = markerMap[key];
+    if (entry && entry.marker.getElement()) {
+      const dot = entry.marker.getElement().querySelector('.custom-marker');
+      if (dot) dot.classList.add('active');
+    }
+  }
+
+  function focusStop(key, scrollIntoView = false) {
+    const entry = markerMap[key];
+    if (!entry) return;
+    highlightCard(key, scrollIntoView);
+    map.flyTo(entry.latlng, Math.max(map.getZoom(), 14), { duration: 0.7 });
+    setTimeout(() => entry.marker.openPopup(), 450);
+  }
+
+  function stopPlayback() {
+    if (playTimer) {
+      clearInterval(playTimer);
+      playTimer = null;
+    }
+    const btn = document.getElementById('btnPlay');
+    btn.classList.remove('playing');
+    btn.textContent = '▶ 播放路線轉移';
+  }
+
+  function togglePlayback() {
+    if (playTimer) {
+      stopPlayback();
+      return;
+    }
+    if (!visibleStops.length) return;
+    playIndex = 0;
+    const btn = document.getElementById('btnPlay');
+    btn.classList.add('playing');
+    btn.textContent = '■ 停止播放';
+
+    const step = () => {
+      if (playIndex >= visibleStops.length) {
+        stopPlayback();
+        return;
+      }
+      focusStop(visibleStops[playIndex].key, true);
+      playIndex++;
+    };
+    step();
+    playTimer = setInterval(step, 2400);
+  }
+
+  // Wire up Day tabs
+  document.querySelectorAll('.day-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.day-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      state.dayFilter = tab.dataset.day;
+      state.selectedKey = null;
+      renderAll(true);
+    });
+  });
+
+  // Wire up Option switchers
+  document.querySelectorAll('.pill-group').forEach(group => {
+    const optKey = group.dataset.opt;
+    group.querySelectorAll('.pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        group.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        state[optKey] = pill.dataset.val;
+        renderAll(false);
+
+        // Immediately focus the changed stop on the map
+        const targetKey = optKey === 'd1Lunch' ? 'd1-lunch' : 'd2-lunch';
+        if (markerMap[targetKey]) {
+          focusStop(targetKey, true);
+        }
+      });
+    });
+  });
+
+  document.getElementById('btnPlay').addEventListener('click', togglePlayback);
+  document.getElementById('btnFit').addEventListener('click', () => {
+    stopPlayback();
+    renderAll(true);
+  });
+
+  // Initial render
+  renderAll(true);
+</script>
+</body>
+</html>
